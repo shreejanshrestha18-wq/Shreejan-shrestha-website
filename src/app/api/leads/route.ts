@@ -8,7 +8,11 @@ import {
   noStore,
 } from "@/lib/security";
 import { isEmailConfigured, LeadDeliveryError, notifyLead } from "@/lib/email";
-import { SubmissionError, submitEmailLead } from "@/lib/email-submissions";
+import {
+  prepareBrowserEmail,
+  SubmissionError,
+  submitEmailLead,
+} from "@/lib/email-submissions";
 import { site } from "@/config/site";
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -67,6 +71,25 @@ export async function POST(req: NextRequest) {
   const lead = parsed.data;
   if (!isConfigured()) {
     try {
+      if (
+        req.headers.get("x-lead-delivery") === "browser" &&
+        (process.env.LEAD_EMAIL_PROVIDER || "formsubmit") === "formsubmit"
+      ) {
+        const submission = prepareBrowserEmail(
+          lead,
+          requestHash(req),
+          requestOrigin(req),
+        );
+        return NextResponse.json(
+          {
+            id: lead.requestId,
+            delivery: "formsubmit",
+            stored: false,
+            submission,
+          },
+          { headers: noStore },
+        );
+      }
       const { notification, duplicate } = await submitEmailLead(
         lead,
         requestHash(req),

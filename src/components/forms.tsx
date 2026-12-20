@@ -190,15 +190,60 @@ export function LeadForm({
     try {
       const response = await fetch("/api/leads", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Lead-Delivery": "browser",
+        },
         body: JSON.stringify({ ...values, requestId: id.current }),
       });
-      const result = await response.json();
+      let result = await response.json();
       if (!response.ok) {
         setError(result.error || "Unable to submit. Please try again.");
         return;
       }
-      track(booking ? "consultation_form_submitted" : "contact_form_submitted");
+      if (result.delivery === "formsubmit") {
+        const endpoint = new URL(result.submission.endpoint);
+        if (
+          endpoint.origin !== "https://formsubmit.co" ||
+          !endpoint.pathname.startsWith("/ajax/")
+        )
+          throw new Error("Invalid form endpoint");
+        const delivery = await fetch(endpoint.href, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(result.submission.payload),
+          credentials: "omit",
+          signal: AbortSignal.timeout(30000),
+        });
+        const receipt = await delivery.json();
+        if (
+          !delivery.ok ||
+          (receipt.success !== true && receipt.success !== "true")
+        ) {
+          setError(
+            /activat/i.test(receipt.message || "")
+              ? `Email delivery is waiting for inbox verification. Please email ${site.email} directly for now.`
+              : `Your request could not be sent. Please try again or email ${site.email} directly.`,
+          );
+          return;
+        }
+        result = {
+          ...result,
+          delivery: "email",
+          emailSent: false,
+          ownerEmailAccepted: true,
+        };
+      }
+      try {
+        track(
+          booking ? "consultation_form_submitted" : "contact_form_submitted",
+        );
+      } catch {
+        // Optional analytics must not interrupt a completed submission.
+      }
       try {
         sessionStorage.removeItem("coaching-request-id:" + kind);
       } catch {
@@ -209,7 +254,7 @@ export function LeadForm({
       );
     } catch {
       setError(
-        "Connection interrupted. Please check your connection and try again. Your request reference will be reused to prevent a duplicate.",
+        "Connection interrupted. Please check your connection and try again. Your information is still in the form.",
       );
     } finally {
       inFlight.current = false;

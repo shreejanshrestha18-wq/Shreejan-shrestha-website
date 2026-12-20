@@ -24,7 +24,7 @@ export function isEmailConfigured() {
   );
 }
 
-async function forwardToInbox(
+export function formSubmitRequest(
   lead: z.output<typeof leadSchema>,
   id: string,
   origin: string,
@@ -34,28 +34,37 @@ async function forwardToInbox(
     lead.type === "contact" ? "/contact" : "/book-consultation",
     origin,
   ).href;
-  const response = await fetch(
-    `https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Referer: formUrl,
-      },
-      body: JSON.stringify({
-        ...leadEmailFields(lead, id),
-        name: lead.name,
-        email: lead.email,
-        _replyto: lead.email,
-        _subject: leadEmailSubject(lead),
-        _template: "table",
-        _url: formUrl,
-      }),
-      signal: AbortSignal.timeout(25000),
-      cache: "no-store",
+  return {
+    endpoint: `https://formsubmit.co/ajax/${encodeURIComponent(recipient).replace(/%40/gi, "@")}`,
+    payload: {
+      ...leadEmailFields(lead, id),
+      name: lead.name,
+      email: lead.email,
+      _replyto: lead.email,
+      _subject: leadEmailSubject(lead),
+      _template: "table",
+      _url: formUrl,
     },
-  );
+  };
+}
+
+async function forwardToInbox(
+  lead: z.output<typeof leadSchema>,
+  id: string,
+  origin: string,
+) {
+  const submission = formSubmitRequest(lead, id, origin);
+  const response = await fetch(submission.endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Referer: submission.payload._url,
+    },
+    body: JSON.stringify(submission.payload),
+    signal: AbortSignal.timeout(25000),
+    cache: "no-store",
+  });
   const result = (await response.json()) as {
     success?: boolean | string;
     message?: string;

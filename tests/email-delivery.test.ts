@@ -61,7 +61,7 @@ test("contact email includes answers and reply-to; concurrent retries send only 
     calls++;
     assert.equal(
       String(input),
-      "https://formsubmit.co/ajax/shreejanshrestha134%40gmail.com",
+      "https://formsubmit.co/ajax/shreejanshrestha134@gmail.com",
     );
     const data = JSON.parse(String(options?.body));
     assert.equal(data.Message, "Please help me build a training routine.");
@@ -262,4 +262,42 @@ test("Resend rejection cannot turn a failed owner email into a successful form s
   const response = await POST(request(contact()));
   assert.equal(response.status, 502);
   assert.ok((await response.json()).error);
+});
+
+test("browser delivery is validated and prepared without a hosting-server mail request", async () => {
+  let externalCalls = 0;
+  globalThis.fetch = async () => {
+    externalCalls++;
+    throw new Error("Hosting server must not relay browser delivery");
+  };
+  const lead = contact();
+  const preparedRequest = request(lead);
+  preparedRequest.headers.set("x-lead-delivery", "browser");
+  const response = await POST(preparedRequest);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.delivery, "formsubmit");
+  assert.equal(result.ownerEmailAccepted, undefined);
+  assert.equal(result.stored, false);
+  assert.equal(
+    result.submission.endpoint,
+    "https://formsubmit.co/ajax/shreejanshrestha134@gmail.com",
+  );
+  assert.equal(result.submission.payload.Message, lead.message);
+  assert.equal(result.submission.payload._replyto, lead.email);
+  assert.equal(result.submission.payload._url, "http://localhost:3000/contact");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const invalid = request({ ...contact(), website: "spam" });
+  invalid.headers.set("x-lead-delivery", "browser");
+  assert.equal((await POST(invalid)).status, 422);
+  const ip = randomUUID();
+  for (let i = 0; i < 5; i++) {
+    const r = request(contact(), ip);
+    r.headers.set("x-lead-delivery", "browser");
+    assert.equal((await POST(r)).status, 200);
+  }
+  const limited = request(contact(), ip);
+  limited.headers.set("x-lead-delivery", "browser");
+  assert.equal((await POST(limited)).status, 429);
+  assert.equal(externalCalls, 0);
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { notifyLead } from "./email";
+import { formSubmitRequest, notifyLead } from "./email";
 import type { Lead } from "./lead-message";
 
 type Receipt = { owner: boolean; client: boolean };
@@ -23,6 +23,33 @@ export class SubmissionError extends Error {
   }
 }
 
+function reserveEmailRequest(ipHash: string) {
+  const now = Date.now();
+  for (const [key, item] of limits) if (item.expires < now) limits.delete(key);
+  const bucket = limits.get(ipHash) || { expires: now + 3600000, count: 0 };
+  if (bucket.count >= 5)
+    throw new SubmissionError(
+      429,
+      "Too many requests. Please try again in an hour.",
+    );
+  if (!limits.has(ipHash) && limits.size >= 2000)
+    throw new SubmissionError(
+      503,
+      "The request service is busy. Please try again later.",
+    );
+  bucket.count += 1;
+  limits.set(ipHash, bucket);
+}
+
+export function prepareBrowserEmail(
+  lead: Lead,
+  ipHash: string,
+  origin: string,
+) {
+  reserveEmailRequest(ipHash);
+  return formSubmitRequest(lead, lead.requestId, origin);
+}
+
 // A small per-process retry cache: no form answers are stored in the cache.
 // Use the existing Supabase transaction for durable, shared limits and receipts.
 export async function submitEmailLead(
@@ -33,7 +60,6 @@ export async function submitEmailLead(
   const now = Date.now();
   for (const [key, item] of receipts)
     if (item.expires < now) receipts.delete(key);
-  for (const [key, item] of limits) if (item.expires < now) limits.delete(key);
   const fingerprint = createHash("sha256")
     .update(JSON.stringify(lead))
     .digest("hex");
@@ -47,20 +73,13 @@ export async function submitEmailLead(
     }
     return { notification: await previous.delivery, duplicate: true };
   }
-  const bucket = limits.get(ipHash) || { expires: now + 3600000, count: 0 };
-  if (bucket.count >= 5)
-    throw new SubmissionError(
-      429,
-      "Too many requests. Please try again in an hour.",
-    );
-  if (receipts.size >= 2000 || (!limits.has(ipHash) && limits.size >= 2000)) {
+  if (receipts.size >= 2000) {
     throw new SubmissionError(
       503,
       "The request service is busy. Please try again later.",
     );
   }
-  bucket.count += 1;
-  limits.set(ipHash, bucket);
+  reserveEmailRequest(ipHash);
   const delivery = notifyLead(lead, lead.requestId, origin).then((result) => {
     if (!result.owner) throw new Error("Owner notification was not accepted.");
     return result;

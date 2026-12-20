@@ -172,14 +172,32 @@ test("consultation validates each step and reports delivery failures honestly", 
   );
   await expect(page).toHaveURL(/book-consultation/);
   await page.unroute("**/api/leads");
+  await page.route("https://formsubmit.co/ajax/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "content-type,accept",
+        "Access-Control-Allow-Methods": "POST,OPTIONS",
+      },
+      body: JSON.stringify({ success: "true" }),
+    }),
+  );
   await page.route("**/api/leads", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        ownerEmailAccepted: true,
-        emailSent: false,
-        delivery: "email",
+        delivery: "formsubmit",
+        submission: {
+          endpoint: "https://formsubmit.co/ajax/shreejanshrestha134@gmail.com",
+          payload: {
+            name: "Test Visitor",
+            email: "visitor@example.com",
+            Goals: "Muscle building",
+          },
+        },
       }),
     }),
   );
@@ -207,19 +225,54 @@ test("contact form validation and integration success handling", async ({
     .getByLabel("Message", { exact: true })
     .fill("I would like to discuss coaching.");
   await page.getByRole("checkbox").check();
+  let accepted = false;
+  let providerCalls = 0;
+  await page.route("https://formsubmit.co/ajax/**", (route) => {
+    if (route.request().method() === "POST") {
+      providerCalls++;
+      expect(route.request().postDataJSON().Message).toBe(
+        "I would like to discuss coaching.",
+      );
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "content-type,accept",
+        "Access-Control-Allow-Methods": "POST,OPTIONS",
+      },
+      body: JSON.stringify({
+        success: accepted ? "true" : "false",
+        message: accepted ? "Submitted" : "Unable to submit",
+      }),
+    });
+  });
   await page.route("**/api/leads", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         id: body.requestId,
-        emailSent: false,
-        ownerEmailAccepted: true,
-        delivery: "email",
+        delivery: "formsubmit",
+        submission: {
+          endpoint: "https://formsubmit.co/ajax/shreejanshrestha134@gmail.com",
+          payload: {
+            name: "Test Visitor",
+            email: "visitor@example.com",
+            Message: "I would like to discuss coaching.",
+          },
+        },
         status: "awaiting_review",
       }),
     }),
   );
+  await page.getByRole("button", { name: "Send Message" }).click();
+  await expect(page.locator('main [role="alert"]')).toContainText(
+    "Your request could not be sent",
+  );
+  await expect(page).toHaveURL(/contact$/);
+  accepted = true;
   await page.getByRole("button", { name: "Send Message" }).click();
   await expect(page).toHaveURL(/thank-you\?type=contact/);
   expect(new URL(page.url()).origin).toBe("http://127.0.0.1:3000");
@@ -230,6 +283,7 @@ test("contact form validation and integration success handling", async ({
     ),
   ).toBeVisible();
   await expect(page.getByText(/saved request can be reviewed/)).toHaveCount(0);
+  expect(providerCalls).toBe(2);
 });
 test("server validation, origin checks and private admin access are enforced", async ({
   request,
