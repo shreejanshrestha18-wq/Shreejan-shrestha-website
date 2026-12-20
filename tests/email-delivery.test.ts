@@ -13,6 +13,9 @@ const keys = [
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
+  "NEXT_PUBLIC_SITE_URL",
+  "NODE_ENV",
+  "VERCEL",
 ];
 const originalEnv = Object.fromEntries(
   keys.map((key) => [key, process.env[key]]),
@@ -171,13 +174,47 @@ test("invalid requests and spam are rejected before sending; repeated requests a
 });
 
 test("unconfigured delivery does not accept or send a request", async () => {
-  delete process.env.LEAD_EMAIL_PROVIDER;
+  process.env.LEAD_EMAIL_PROVIDER = "disabled";
   globalThis.fetch = async () => {
     throw new Error("Must not contact a provider");
   };
   const response = await POST(request(contact()));
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /Nothing was saved or sent/);
+});
+
+test("the published domain sends through FormSubmit without deployment secrets", async () => {
+  delete process.env.LEAD_EMAIL_PROVIDER;
+  delete process.env.RATE_LIMIT_SALT;
+  Object.assign(process.env, { NODE_ENV: "production" });
+  process.env.VERCEL = "1";
+  // A stale canonical setting must not reject requests from the actual live host.
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+  let sent = 0;
+  globalThis.fetch = async (_url, options) => {
+    sent++;
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body._url, "https://www.shreejanshrestha.com/contact");
+    assert.equal(new Headers(options?.headers).get("Referer"), body._url);
+    assert.equal(body._replyto, "visitor@example.com");
+    return Response.json({ success: "true" });
+  };
+  const liveRequest = (origin: string) =>
+    new NextRequest("https://internal.example/api/leads", {
+      method: "POST",
+      headers: {
+        Host: "www.shreejanshrestha.com",
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "192.0.2.41",
+      },
+      body: JSON.stringify(contact()),
+    });
+  const response = await POST(liveRequest("https://www.shreejanshrestha.com"));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).ownerEmailAccepted, true);
+  assert.equal((await POST(liveRequest("https://other.example"))).status, 403);
+  assert.equal(sent, 1);
 });
 
 test("Resend replacement forwards full answers with reply-to and deduplicates retries", async () => {

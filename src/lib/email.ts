@@ -16,13 +16,24 @@ export class LeadDeliveryError extends Error {
 }
 
 export function isEmailConfigured() {
-  if (process.env.LEAD_EMAIL_PROVIDER === "formsubmit") return !!site.email;
-  return !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  const provider = process.env.LEAD_EMAIL_PROVIDER || "formsubmit";
+  if (provider === "formsubmit") return !!site.email;
+  return (
+    provider === "resend" &&
+    !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
+  );
 }
 
-async function forwardToInbox(lead: z.output<typeof leadSchema>, id: string) {
+async function forwardToInbox(
+  lead: z.output<typeof leadSchema>,
+  id: string,
+  origin: string,
+) {
   const recipient = process.env.COACH_NOTIFICATION_EMAIL || site.email;
-  const formUrl = `${site.url}/${lead.type === "contact" ? "contact" : "book-consultation"}`;
+  const formUrl = new URL(
+    lead.type === "contact" ? "/contact" : "/book-consultation",
+    origin,
+  ).href;
   const response = await fetch(
     `https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`,
     {
@@ -61,9 +72,10 @@ async function forwardToInbox(lead: z.output<typeof leadSchema>, id: string) {
 export async function notifyLead(
   lead: z.output<typeof leadSchema>,
   id: string,
+  origin = site.url,
 ) {
-  if (process.env.LEAD_EMAIL_PROVIDER === "formsubmit")
-    return forwardToInbox(lead, id);
+  if ((process.env.LEAD_EMAIL_PROVIDER || "formsubmit") === "formsubmit")
+    return forwardToInbox(lead, id, origin);
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM)
     return { owner: false, client: false };
   const resend = new Resend(process.env.RESEND_API_KEY);

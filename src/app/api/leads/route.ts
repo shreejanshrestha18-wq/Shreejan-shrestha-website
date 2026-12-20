@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { leadSchema } from "@/lib/validation";
 import { isConfigured, serviceClient } from "@/lib/supabase/server";
-import { validOrigin, requestHash, noStore } from "@/lib/security";
+import {
+  validOrigin,
+  requestOrigin,
+  requestHash,
+  noStore,
+} from "@/lib/security";
 import { isEmailConfigured, LeadDeliveryError, notifyLead } from "@/lib/email";
 import { SubmissionError, submitEmailLead } from "@/lib/email-submissions";
 import { site } from "@/config/site";
 export const runtime = "nodejs";
+export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   if (!validOrigin(req))
     return NextResponse.json(
@@ -46,7 +52,11 @@ export async function POST(req: NextRequest) {
       },
       { status: 503, headers: noStore },
     );
-  if (process.env.NODE_ENV === "production" && !process.env.RATE_LIMIT_SALT)
+  if (
+    isConfigured() &&
+    process.env.NODE_ENV === "production" &&
+    !process.env.RATE_LIMIT_SALT
+  )
     return NextResponse.json(
       {
         error:
@@ -60,6 +70,7 @@ export async function POST(req: NextRequest) {
       const { notification, duplicate } = await submitEmailLead(
         lead,
         requestHash(req),
+        requestOrigin(req),
       );
       return NextResponse.json(
         {
@@ -124,7 +135,7 @@ export async function POST(req: NextRequest) {
   let notification = { owner: false, client: false };
   if (!result.duplicate) {
     try {
-      notification = await notifyLead(lead, result.id);
+      notification = await notifyLead(lead, result.id, requestOrigin(req));
     } catch {
       /* The saved lead remains available in the dashboard. */
     }

@@ -171,6 +171,23 @@ test("consultation validates each step and reports delivery failures honestly", 
     "Email delivery is unavailable",
   );
   await expect(page).toHaveURL(/book-consultation/);
+  await page.unroute("**/api/leads");
+  await page.route("**/api/leads", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ownerEmailAccepted: true,
+        emailSent: false,
+        delivery: "email",
+      }),
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Request My Free Consultation" })
+    .click();
+  await expect(page).toHaveURL(/thank-you\?type=consultation/);
+  expect(new URL(page.url()).origin).toBe("http://127.0.0.1:3000");
 });
 test("contact form validation and integration success handling", async ({
   page,
@@ -205,6 +222,7 @@ test("contact form validation and integration success handling", async ({
   );
   await page.getByRole("button", { name: "Send Message" }).click();
   await expect(page).toHaveURL(/thank-you\?type=contact/);
+  expect(new URL(page.url()).origin).toBe("http://127.0.0.1:3000");
   await expect(
     page.getByText(
       "Your request was accepted for delivery to Shreejan’s inbox.",

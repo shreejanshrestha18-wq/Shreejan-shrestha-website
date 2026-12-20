@@ -25,7 +25,11 @@ export class SubmissionError extends Error {
 
 // A small per-process retry cache: no form answers are stored in the cache.
 // Use the existing Supabase transaction for durable, shared limits and receipts.
-export async function submitEmailLead(lead: Lead, ipHash: string) {
+export async function submitEmailLead(
+  lead: Lead,
+  ipHash: string,
+  origin?: string,
+) {
   const now = Date.now();
   for (const [key, item] of receipts)
     if (item.expires < now) receipts.delete(key);
@@ -57,7 +61,7 @@ export async function submitEmailLead(lead: Lead, ipHash: string) {
   }
   bucket.count += 1;
   limits.set(ipHash, bucket);
-  const delivery = notifyLead(lead, lead.requestId).then((result) => {
+  const delivery = notifyLead(lead, lead.requestId, origin).then((result) => {
     if (!result.owner) throw new Error("Owner notification was not accepted.");
     return result;
   });

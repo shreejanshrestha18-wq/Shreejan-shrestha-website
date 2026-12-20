@@ -12,7 +12,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. With inbox forwarding configured, submissions are sent through FormSubmit after inbox activation. If neither an email provider nor a database is configured, the forms show **explicit development mode** and submissions return an honest 503 message. No appointment is invented, and admin data has no public demo bypass.
+Open http://localhost:3000. FormSubmit forwards contact and consultation answers to **shreejanshrestha134@gmail.com** by default, including on a fresh deployment with no environment variables. The inbox owner must activate FormSubmit for the domain when prompted. Submission does not confirm an appointment, and admin data has no public demo bypass.
 
 For a production preview:
 
@@ -37,25 +37,27 @@ values ('YOUR_AUTH_USER_UUID');
 ```
 
 8. Visit `/admin/login`. An authenticated account must also have a row in `admin_members`. A normal Supabase user cannot view leads.
-9. Set the Supabase Auth site URL to the deployed domain. Set `NEXT_PUBLIC_SITE_URL` to the exact public origin without a trailing slash; this is used for canonical URLs and origin checks.
+9. Set the Supabase Auth site URL to the deployed domain. `NEXT_PUBLIC_SITE_URL` optionally overrides canonical URLs. Form submissions check the actual request origin, so the canonical setting cannot break submissions on the live or preview host.
 
 Database tables are `leads`, `admin_members`, `request_limits`, `posts`, and `content`. All have row-level security. Anonymous users cannot read or insert leads. The server validates requests before using its service-role credential. Admin APIs independently verify authentication and role on every request. Auth cookies are HTTP-only, SameSite Lax, and secure in production. Do not cache admin responses at a CDN.
 
 ## Email responses to the coach
 
-The public contact address and default notification destination are **shreejanshrestha134@gmail.com**. The local `.env.local` selects `LEAD_EMAIL_PROVIDER=formsubmit` and includes a random rate-limit salt. Copy these settings to your hosting environment when deploying; `.env.local` is intentionally excluded from Git.
+The public contact address and default notification destination are **shreejanshrestha134@gmail.com**. FormSubmit is the default email provider. Neither `.env.local`, a Resend API key, nor Supabase credentials are required for the published forms. The production canonical URL defaults to **https://www.shreejanshrestha.com**. The apex domain redirects there on Vercel.
 
 The inbox owner confirmed activation. Live contact and consultation submissions through the website were accepted by FormSubmit on 15 December 2026, and both flows reached the confirmation page without a Resend API key. Provider acceptance does not establish inbox placement; verify the two labeled setup messages in the destination inbox. Earlier attempts encountered upstream FormSubmit HTTP 522 errors; the provider is responding again. Detailed verification notes are in `artifacts/email-setup-status.md`.
 
 ### FormSubmit inbox forwarding
 
-Set `LEAD_EMAIL_PROVIDER=formsubmit`, `COACH_NOTIFICATION_EMAIL=shreejanshrestha134@gmail.com`, `NEXT_PUBLIC_CONTACT_EMAIL=shreejanshrestha134@gmail.com`, and a random `RATE_LIMIT_SALT`. Set `NEXT_PUBLIC_SITE_URL` to your deployed origin. No Supabase credentials or email API key are needed for this mode.
+Optional overrides are `LEAD_EMAIL_PROVIDER=formsubmit`, `COACH_NOTIFICATION_EMAIL`, `NEXT_PUBLIC_CONTACT_EMAIL`, and `NEXT_PUBLIC_SITE_URL`. An optional `RATE_LIMIT_SALT` makes IP hashes stable across process restarts; email-only delivery otherwise generates a random process salt. A persistent salt is still required for a production Supabase dashboard with shared database limits. No email API key is needed for FormSubmit.
 
 Submit a clearly labeled setup request. FormSubmit sends an activation email to the destination inbox. The inbox owner must click its activation link; until then the API returns an activation error and the visitor is not redirected to a success page. Check Spam as well. Activate again if FormSubmit requests verification for the deployed domain or another form URL. After activation, submit one contact message and one consultation request and check the actual inbox.
 
 Both forms forward every answer, a request reference, and the visitor’s email as Reply-To. Success means the provider accepted the request; it does not prove inbox placement. AJAX forwarding does not send a visitor autoresponse. Confirmation copy explains this without claiming a dashboard save. The website does not persist form answers in email-only mode; its per-process cache stores fingerprints and delivery receipts for one hour to reduce duplicate retries. The cache and five-per-hour IP limit reset on server restart and are not shared across instances. Use Supabase for durable storage, shared limits and receipts. FormSubmit may queue submissions pending activation; see https://formsubmit.co/help and https://formsubmit.co/documentation.
 
-Requests are sent from the server after validation, origin checks, consent and honeypot checks, with a 15-second delivery timeout. HTTP success alone is not enough: FormSubmit’s boolean or string success value is checked explicitly. Rejections, activation messages and network failures remain errors, with a direct email alternative. No form answers or credentials are logged.
+Requests are sent from the server after validation, origin checks, consent and honeypot checks, with a 15-second delivery timeout and a 30-second Vercel function budget. The source form URL comes from the real request origin, including the `www` host and preview deployments. HTTP success alone is not enough: FormSubmit’s boolean or string success value is checked explicitly. Rejections, activation messages and network failures remain errors, with a direct email alternative. No form answers or credentials are logged.
+
+The browser posts only to the website’s `/api/leads` endpoint. After success, it navigates to the relative `/thank-you` URL on the same website. It never navigates the visitor to FormSubmit. Browser regression tests verify that the origin stays the same after submission.
 
 ### Optional Resend delivery
 

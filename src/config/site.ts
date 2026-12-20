@@ -2,10 +2,12 @@ import type { Testimonial, Transformation } from "@/types";
 export const site = {
   name: "Shreejan Shrestha",
   shortName: "SHREEJAN",
-  url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  ),
+  url: (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.NODE_ENV === "production"
+      ? "https://www.shreejanshrestha.com"
+      : "http://localhost:3000")
+  ).replace(/\/$/, ""),
   title: "Professional Bodybuilder & Fitness Coach",
   description:
     "Get a free customised workout and diet plan with Shreejan Shrestha. Personal training, online coaching and natural bodybuilding prep built around your goals.",
