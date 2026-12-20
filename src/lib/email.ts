@@ -52,7 +52,7 @@ async function forwardToInbox(
         _template: "table",
         _url: formUrl,
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
       cache: "no-store",
     },
   );
