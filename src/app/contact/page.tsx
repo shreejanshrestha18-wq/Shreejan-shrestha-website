@@ -1,6 +1,7 @@
 import { Mail, Phone, MapPin, ArrowUpRight } from "lucide-react";
 import { PageHero, Button, Breadcrumbs } from "@/components/ui";
 import { LeadForm } from "@/components/forms";
+import { SocialLinks } from "@/components/social-links";
 import { site } from "@/config/site";
 import { isConfigured } from "@/lib/supabase/server";
 import { isEmailConfigured } from "@/lib/email";
@@ -56,14 +57,7 @@ export default function Contact() {
               {site.location}
             </p>
           )}
-          {Object.entries(site.socials)
-            .filter(([, u]) => u)
-            .map(([n, u]) => (
-              <a href={u} target="_blank" rel="noopener noreferrer" key={n}>
-                {n}
-                <ArrowUpRight size={13} />
-              </a>
-            ))}
+          <SocialLinks />
           <div>
             <h3>READY TO MAKE A PLAN?</h3>
             <p className="form-info">

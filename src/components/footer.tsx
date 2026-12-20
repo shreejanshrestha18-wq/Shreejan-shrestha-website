@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { site, services } from "@/config/site";
+import { SocialLinks } from "./social-links";
 export function Footer() {
   return (
     <footer className="site-footer">
@@ -46,14 +47,7 @@ export function Footer() {
             {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
             {site.phone && <a href={`tel:${site.phone}`}>{site.phone}</a>}
             {site.location && <p>{site.location}</p>}
-            {Object.entries(site.socials)
-              .filter(([, url]) => url)
-              .map(([n, url]) => (
-                <a key={n} href={url} target="_blank" rel="noopener noreferrer">
-                  {n}
-                  <ArrowUpRight size={12} />
-                </a>
-              ))}
+            <SocialLinks compact />
             <Link href="/book-consultation" className="footer-consultation">
               Free call. Your own plan. <ArrowUpRight size={15} />
             </Link>

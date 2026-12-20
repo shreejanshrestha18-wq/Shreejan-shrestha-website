@@ -29,10 +29,18 @@ export const site = {
     muted: "#A3A3A3",
   },
   socials: {
-    instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL || "",
-    facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL || "",
-    tiktok: process.env.NEXT_PUBLIC_TIKTOK_URL || "",
-    youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL || "",
+    instagram:
+      process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
+      "https://www.instagram.com/shreejanshrestha_/",
+    facebook:
+      process.env.NEXT_PUBLIC_FACEBOOK_URL ||
+      "https://www.facebook.com/shreejan.shrestha.127",
+    tiktok:
+      process.env.NEXT_PUBLIC_TIKTOK_URL ||
+      "https://www.tiktok.com/@shreejanstha_",
+    youtube:
+      process.env.NEXT_PUBLIC_YOUTUBE_URL ||
+      "https://www.youtube.com/@shreejanshrestha2816",
   },
   achievements: [] as string[],
   certifications: [] as string[],

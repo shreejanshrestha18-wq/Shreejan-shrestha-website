@@ -1051,6 +1051,65 @@ img {
 .footer-grid a:hover {
   color: var(--accent);
 }
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.social-links .social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  color: #b3b3b3;
+  background: #141414;
+  border: 1px solid #343434;
+  transition:
+    color 160ms,
+    border-color 160ms,
+    background-color 160ms;
+}
+.social-links .social-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: #1e1e18;
+}
+.social-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.social-link svg {
+  flex-shrink: 0;
+}
+.social-links--details {
+  display: grid;
+  gap: 10px;
+  margin-block: 25px;
+}
+.social-links--details .social-link {
+  width: 100%;
+  min-height: 62px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.social-link > span {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.social-link strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.social-link small {
+  font-size: 11px;
+  color: #a3a3a3;
+  overflow-wrap: anywhere;
+}
 .footer-grid > div > .footer-consultation {
   color: var(--accent) !important;
   font-size: 10px !important;
