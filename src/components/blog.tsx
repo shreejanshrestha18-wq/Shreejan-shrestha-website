@@ -25,7 +25,7 @@ export function BlogCards({
             )}
             <Image
               src={p.image}
-              alt={`${p.category} editorial illustration`}
+              alt={p.imageAlt || `${p.category} editorial illustration`}
               fill
               sizes="(max-width: 640px) 100vw, 33vw"
             />

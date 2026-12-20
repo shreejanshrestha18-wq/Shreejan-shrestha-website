@@ -94,9 +94,12 @@ export default async function Article({
               fill
               priority
               sizes="(max-width:640px) 100vw,70vw"
-              alt={`${p.category} editorial artwork`}
+              alt={p.imageAlt || `${p.category} editorial artwork`}
             />
           </div>
+          {p.imageCaption && (
+            <p className="article-image-caption">{p.imageCaption}</p>
+          )}
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{

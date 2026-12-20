@@ -39,6 +39,8 @@ export type Post = {
   date: string;
   image: string;
   content: string;
+  imageAlt?: string;
+  imageCaption?: string;
   readingTime: number;
   published: boolean;
 };

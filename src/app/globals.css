@@ -1368,6 +1368,11 @@ img {
   margin: 38px 0 18px;
   scroll-margin-top: 120px;
 }
+.article .article-image-caption {
+  margin: -24px 0 32px;
+  font-size: 12px;
+  color: #a3a3a3;
+}
 .article h3 {
   font-size: 27px;
   margin: 26px 0 15px;

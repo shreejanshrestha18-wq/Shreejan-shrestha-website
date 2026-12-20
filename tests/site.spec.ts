@@ -107,7 +107,7 @@ test("blog search, category filters and article table of contents work", async (
   await page.goto("/blog");
   await page
     .getByRole("searchbox", { name: "Search articles" })
-    .fill("naturally");
+    .fill("How to Build Muscle");
   await expect(page.locator(".blog-card")).toHaveCount(1);
   await page.getByRole("searchbox").fill("");
   await page.getByRole("button", { name: "Supplements", exact: true }).click();

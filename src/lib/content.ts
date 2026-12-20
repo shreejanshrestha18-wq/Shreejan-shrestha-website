@@ -23,6 +23,8 @@ export const getPosts = cache(async (): Promise<Post[]> => {
           category: String(data.category),
           date: String(data.date),
           image: String(data.image || "/images/journal-training.svg"),
+          imageAlt: data.imageAlt ? String(data.imageAlt) : undefined,
+          imageCaption: data.imageCaption ? String(data.imageCaption) : undefined,
           published: data.published !== false,
           content,
           readingTime: Math.max(
