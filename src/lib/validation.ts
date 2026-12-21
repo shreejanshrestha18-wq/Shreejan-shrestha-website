@@ -14,8 +14,6 @@ const phone = z
   .max(35)
   .regex(/^[+()\d\s.-]+$/, "Use a valid phone number.");
 const email = z.email("Enter a valid email address.").max(254);
-const optionalNumber = (min: number, max: number) =>
-  z.union([z.literal(""), z.coerce.number().min(min).max(max)]).optional();
 export const baseLeadSchema = z.object({
   name: text(),
   email,
@@ -54,7 +52,10 @@ export const consultationSchema = baseLeadSchema.extend({
   country: text(80),
   weight: z.coerce.number().min(25).max(400),
   height: z.coerce.number().min(100).max(250),
-  targetWeight: optionalNumber(25, 400),
+  targetWeight: z.coerce
+    .number()
+    .min(25, "Enter a target weight between 25 and 400 kg.")
+    .max(400, "Enter a target weight between 25 and 400 kg."),
   experience: z.enum([
     "Beginner",
     "Some experience",
@@ -72,7 +73,7 @@ export const consultationSchema = baseLeadSchema.extend({
     .array(z.enum(goals as [string, ...string[]]))
     .min(1, "Select at least one goal.")
     .max(6),
-  challenges: z.string().trim().max(2000).optional(),
+  challenges: text(2000),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a preferred date.")

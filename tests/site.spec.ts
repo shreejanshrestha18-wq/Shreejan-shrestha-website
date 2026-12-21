@@ -155,7 +155,32 @@ test("consultation validates each step and reports delivery failures honestly", 
     .selectOption("Moderately active");
   await page.getByLabel("Equipment access").selectOption("Full gym");
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "YOUR STARTING POINT." }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Target weight (kg)")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await page.getByLabel("Target weight (kg)").fill("72");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByText("Select at least one goal.", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Muscle building", { exact: true }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByLabel("Additional goals or challenges"),
+  ).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Additional goals or challenges").fill("   ");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByLabel("Additional goals or challenges"),
+  ).toHaveAttribute("aria-invalid", "true");
+  await page
+    .getByLabel("Additional goals or challenges")
+    .fill("I work evenings.");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Preferred date").fill(tomorrow);
   await page.getByLabel("Preferred time").fill("10:00");

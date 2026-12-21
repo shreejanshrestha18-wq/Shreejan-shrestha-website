@@ -21,17 +21,58 @@ const consultation = {
   country: "Nepal",
   weight: 75,
   height: 175,
-  targetWeight: "",
+  targetWeight: 72,
   experience: "Beginner",
   activity: "Moderately active",
   equipment: "Full gym",
   goals: ["Muscle building"],
-  challenges: "",
+  challenges: "I work evenings.",
   date: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
   time: "10:00",
   timezone: "Asia/Kathmandu",
   method: "WhatsApp",
 };
+for (const { label, schema, values } of [
+  {
+    label: "contact",
+    schema: contactSchema,
+    values: {
+      ...base,
+      type: "contact",
+      subject: "Coaching",
+      message: "I would like to discuss coaching.",
+    },
+  },
+  { label: "consultation", schema: consultationSchema, values: consultation },
+]) {
+  test(`${label} requires every visible field, including whitespace-only answers`, () => {
+    for (const [field, value] of Object.entries(values)) {
+      if (["type", "website", "requestId"].includes(field)) continue;
+      const omitted: Record<string, unknown> = { ...values };
+      delete omitted[field];
+      const blanks = Array.isArray(value)
+        ? [[]]
+        : typeof value === "boolean"
+          ? [false]
+          : ["", "   "];
+      for (const invalid of [
+        omitted,
+        ...blanks.map((blank) => ({ ...values, [field]: blank })),
+      ]) {
+        const result = schema.safeParse(invalid);
+        assert.equal(
+          result.success,
+          false,
+          `${label}: ${field} must be filled`,
+        );
+        if (!result.success)
+          assert.ok(
+            result.error.issues.some((issue) => issue.path[0] === field),
+          );
+      }
+    }
+  });
+}
 test("contact rejects missing consent, spam and invalid emails", () => {
   const good = {
     ...base,
@@ -49,15 +90,16 @@ test("contact rejects missing consent, spam and invalid emails", () => {
   ])
     assert.equal(contactSchema.safeParse({ ...good, ...bad }).success, false);
 });
-test("consultation accepts numeric inputs and optional target weight", () => {
+test("consultation accepts complete details and numeric inputs", () => {
   const result = consultationSchema.parse({
     ...consultation,
     age: "28",
     weight: "75",
     height: "175",
+    targetWeight: "72",
   });
   assert.equal(result.weight, 75);
-  assert.equal(result.targetWeight, "");
+  assert.equal(result.targetWeight, 72);
 });
 test("consultation rejects unsafe and malformed inputs", () => {
   for (const bad of [
@@ -108,7 +150,11 @@ test("owner emails include complete contact and consultation answers", async () 
   assert.equal(fields["Preferred time"], consultation.time);
   assert.equal(fields["Goals"], "Muscle building");
   assert.equal(fields["Current weight (kg)"], "75");
-  assert.equal(fields["Target weight (kg)"], "Not provided");
+  assert.equal(fields["Target weight (kg)"], "72");
+  assert.equal(
+    fields["Additional goals or challenges"],
+    consultation.challenges,
+  );
   assert.equal(fields["Consent to be contacted"], "Yes");
   assert.equal("website" in fields, false);
   assert.equal(

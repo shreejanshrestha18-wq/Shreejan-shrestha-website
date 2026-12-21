@@ -95,6 +95,7 @@ test("consultation email contains all fitness and scheduling answers", async () 
   globalThis.fetch = async (_input, options) => {
     const data = JSON.parse(String(options?.body));
     assert.equal(data["Current weight (kg)"], "75");
+    assert.equal(data["Target weight (kg)"], "72");
     assert.equal(data["Goals"], "Muscle building");
     assert.equal(data["Time zone"], "Asia/Kathmandu");
     assert.equal(data["Preferred time"], "10:00");
@@ -109,7 +110,7 @@ test("consultation email contains all fitness and scheduling answers", async () 
     country: "Nepal",
     weight: 75,
     height: 175,
-    targetWeight: "",
+    targetWeight: 72,
     experience: "Beginner",
     activity: "Moderately active",
     equipment: "Full gym",
@@ -121,6 +122,18 @@ test("consultation email contains all fitness and scheduling answers", async () 
     method: "WhatsApp",
   };
   assert.equal((await POST(request(lead))).status, 200);
+  for (const field of ["targetWeight", "challenges"]) {
+    for (const value of [undefined, "", "   "]) {
+      for (const browserDelivery of [false, true]) {
+        const incomplete = request({ ...lead, [field]: value });
+        if (browserDelivery)
+          incomplete.headers.set("x-lead-delivery", "browser");
+        const response = await POST(incomplete);
+        assert.equal(response.status, 422);
+        assert.ok((await response.json()).fields[field]);
+      }
+    }
+  }
 });
 
 test("activation and rejected requests never produce false success and can be retried", async () => {

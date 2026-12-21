@@ -33,7 +33,6 @@ function Field({
   errors,
   type = "text",
   options,
-  optional = false,
   placeholder,
   min,
   max,
@@ -44,7 +43,6 @@ function Field({
   errors: FieldErrors<Values>;
   type?: string;
   options?: string[];
-  optional?: boolean;
   placeholder?: string;
   min?: string;
   max?: string;
@@ -52,13 +50,11 @@ function Field({
   const error = (errors as Record<string, { message?: string }>)[name];
   return (
     <div className="field">
-      <label htmlFor={name}>
-        {label}
-        {optional ? " (optional)" : ""}
-      </label>
+      <label htmlFor={name}>{label}</label>
       {options ? (
         <select
           id={name}
+          required
           {...register(name as keyof Values)}
           aria-invalid={!!error}
           aria-describedby={error ? name + "-error" : undefined}
@@ -71,6 +67,7 @@ function Field({
       ) : (
         <input
           id={name}
+          required
           type={type}
           min={min}
           max={max}
@@ -155,7 +152,6 @@ export function LeadForm({
     label: string,
     type = "text",
     options?: string[],
-    optional = false,
     placeholder?: string,
   ) => (
     <Field
@@ -165,7 +161,6 @@ export function LeadForm({
       errors={errors}
       type={type}
       options={options}
-      optional={optional}
       placeholder={placeholder}
     />
   );
@@ -176,7 +171,7 @@ export function LeadForm({
         : step === 1
           ? fitnessFields
           : ["goals", "challenges"];
-    if (await trigger(fields as never)) {
+    if (await trigger(fields as never, { shouldFocus: true })) {
       setStep((s) => s + 1);
       setError("");
       document.getElementById("form-step-title")?.focus();
@@ -315,6 +310,10 @@ export function LeadForm({
             ][step]
           : "SEND ME A MESSAGE."}
       </h2>
+      <p className="form-info">
+        All fields are required.
+        {booking && " Select at least one goal."}
+      </p>
       <input type="hidden" {...register("requestId")} />
       <div className="hp-field" aria-hidden="true">
         <label htmlFor="website">Leave this blank</label>
@@ -335,10 +334,16 @@ export function LeadForm({
             <label htmlFor="message">Message</label>
             <textarea
               id="message"
+              required
               {...register("message" as never)}
               aria-invalid={!!(errors as FieldErrors<ContactInput>).message}
+              aria-describedby={
+                (errors as FieldErrors<ContactInput>).message
+                  ? "message-error"
+                  : undefined
+              }
             />
-            <span className="field-error">
+            <span id="message-error" className="field-error">
               {(errors as FieldErrors<ContactInput>).message?.message}
             </span>
           </div>
@@ -357,7 +362,7 @@ export function LeadForm({
         <div className="form-grid">
           {f("weight", "Current weight (kg)", "number")}
           {f("height", "Height (cm)", "number")}
-          {f("targetWeight", "Target weight (kg)", "number", undefined, true)}
+          {f("targetWeight", "Target weight (kg)", "number")}
           {f("experience", "Training experience", "text", [
             "Beginner",
             "Some experience",
@@ -379,7 +384,10 @@ export function LeadForm({
       )}
       {booking && step === 2 && (
         <>
-          <fieldset>
+          <fieldset
+            aria-describedby="goals-error"
+            aria-invalid={!!(errors as FieldErrors<ConsultationInput>).goals}
+          >
             <legend className="field-label">Select all goals that apply</legend>
             <div className="goal-options">
               {goals.map((g) => (
@@ -393,20 +401,27 @@ export function LeadForm({
                 </label>
               ))}
             </div>
-            <span className="field-error">
+            <span id="goals-error" className="field-error">
               {(errors as FieldErrors<ConsultationInput>).goals?.message}
             </span>
           </fieldset>
           <div className="field mt-6">
-            <label htmlFor="challenges">
-              Additional goals or challenges (optional)
-            </label>
+            <label htmlFor="challenges">Additional goals or challenges</label>
             <textarea
               id="challenges"
+              required
               {...register("challenges" as never)}
-              placeholder="Tell me about your schedule, motivation or training challenges. Please don’t include medical information."
+              aria-invalid={
+                !!(errors as FieldErrors<ConsultationInput>).challenges
+              }
+              aria-describedby={
+                (errors as FieldErrors<ConsultationInput>).challenges
+                  ? "challenges-error"
+                  : undefined
+              }
+              placeholder="Tell me about your schedule, motivation or training challenges. If none, write None. Please don’t include medical information."
             />
-            <span className="field-error">
+            <span id="challenges-error" className="field-error">
               {(errors as FieldErrors<ConsultationInput>).challenges?.message}
             </span>
           </div>
@@ -426,7 +441,6 @@ export function LeadForm({
               "Your time zone",
               "text",
               undefined,
-              false,
               "e.g. Asia/Kathmandu",
             )}
             {f("method", "Preferred communication method", "text", [
@@ -455,7 +469,13 @@ export function LeadForm({
       {(!booking || step === 3) && (
         <div className="mt-6">
           <label className="checkbox-label">
-            <input type="checkbox" {...register("consent")} />{" "}
+            <input
+              type="checkbox"
+              required
+              {...register("consent")}
+              aria-invalid={!!errors.consent}
+              aria-describedby={errors.consent ? "consent-error" : undefined}
+            />{" "}
             <span>
               I agree to the{" "}
               <Link href="/privacy" target="_blank">
@@ -464,7 +484,9 @@ export function LeadForm({
               and consent to being contacted about this request.
             </span>
           </label>
-          <span className="field-error">{errors.consent?.message}</span>
+          <span id="consent-error" className="field-error">
+            {errors.consent?.message}
+          </span>
         </div>
       )}
       {error && (

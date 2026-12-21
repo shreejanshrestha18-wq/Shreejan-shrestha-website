@@ -21,14 +21,12 @@ export function leadEmailFields(lead: Lead, id = lead.requestId) {
       Country: lead.country,
       "Current weight (kg)": String(lead.weight),
       "Height (cm)": String(lead.height),
-      "Target weight (kg)": lead.targetWeight
-        ? String(lead.targetWeight)
-        : "Not provided",
+      "Target weight (kg)": String(lead.targetWeight),
       "Training experience": lead.experience,
       "Activity level": lead.activity,
       "Equipment access": lead.equipment,
       Goals: lead.goals.join(", "),
-      "Additional goals or challenges": lead.challenges || "Not provided",
+      "Additional goals or challenges": lead.challenges,
       "Preferred date": lead.date,
       "Preferred time": lead.time,
       "Time zone": lead.timezone,
